@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>KSMS 블록 세상 v2</title>
+    <!-- Tailwind CSS 및 FontAwesome 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js 및 OrbitControls 로드 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+        
+        /* 모바일 및 스마트패드에서 상하단 주소창 버그 및 여백 잘림을 완벽하게 수리하는 CSS 오버라이드 */
+        html, body {
+            height: 100%;
+            height: -webkit-fill-available;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+        }
+        #game-container {
+            width: 100%;
+            height: 100%;
+            height: -webkit-fill-available;
+        }
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        /* 마인크래프트 스타일 단축바 슬롯 효과 */
+        .hotbar-slot {
+            transition: all 0.15s ease;
+        }
+        .hotbar-slot.active {
+            border-color: #ffffff !important;
+            transform: scale(1.1);
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.8);
+            z-index: 10;
+        }
+        /* 줌 슬라이더 디자인 커스텀 */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #f43f5e;
+            cursor: pointer;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="text-white overflow-hidden w-full fixed">
+
+<!-- 첫 화면: 게임 속 하늘과 매칭되는 파스텔 하늘색 배경화면 -->
+<div id="setup-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#8bcbf9] px-4">
+    <!-- 글 상자: 게임의 잔디 바닥 테마와 어울리는 초록 계열 디자인 카드 -->
+    <div class="bg-[#59893d] border-[6px] border-[#466d2e] p-8 rounded-2xl max-w-md w-full text-center shadow-2xl relative">
+        <div class="flex justify-center mb-5 gap-3 items-center">
+            <!-- 픽셀 아트 스타일의 스티브 얼굴 SVG 아이콘 -->
+            <svg width="44" height="44" viewBox="0 0 8 8" class="shadow-md rounded" style="image-rendering: pixelated;">
+                <!-- 머리카락 -->
+                <rect x="0" y="0" width="8" height="2" fill="#4a2c11"/>
+                <rect x="0" y="2" width="1" height="1" fill="#4a2c11"/>
+                <rect x="7" y="2" width="1" height="1" fill="#4a2c11"/>
+                <!-- 피부 기본 -->
+                <rect x="1" y="2" width="6" height="1" fill="#db9c7b"/>
+                <rect x="0" y="3" width="8" height="5" fill="#db9c7b"/>
+                <!-- 양옆 구절 머리 -->
+                <rect x="0" y="3" width="1" height="2" fill="#4a2c11"/>
+                <rect x="7" y="3" width="1" height="2" fill="#4a2c11"/>
+                <!-- 눈 -->
+                <rect x="1" y="4" width="2" height="1" fill="#ffffff"/>
+                <rect x="2" y="4" width="1" height="1" fill="#2633a1"/>
+                <rect x="5" y="4" width="2" height="1" fill="#ffffff"/>
+                <rect x="5" y="4" width="1" height="1" fill="#2633a1"/>
+                <!-- 코 -->
+                <rect x="3" y="5" width="2" height="1" fill="#c4815a"/>
+                <!-- 수염 및 입 -->
+                <rect x="2" y="6" width="4" height="1" fill="#5c3e21"/>
+                <rect x="3" y="7" width="2" height="1" fill="#a65141"/>
+            </svg>
+            <h1 class="text-2xl md:text-3xl font-black tracking-wider text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.6)]">KSMS 블록 세상 v2</h1>
+        </div>
+        
+        <div class="mb-6 relative">
+            <!-- 이름 쓰면 가이드가 자동으로 지워지는 세련된 인풋 상자 -->
+            <input type="text" id="username-input" placeholder="이름을 적어주세요" maxlength="12"
+                   class="w-full bg-[#3d6328] border-4 border-[#2b471b] rounded-lg px-4 py-3 text-white text-lg font-bold text-center focus:outline-none focus:border-yellow-400 placeholder-white/60 transition-all shadow-inner">
+            <p id="error-msg" class="text-rose-200 text-xs font-bold mt-2 hidden"><i class="fa-solid fa-triangle-exclamation mr-1"></i>이름을 한 글자 이상 입력해 주세요!</p>
+        </div>
+        
+        <button id="start-btn" 
+                class="w-full bg-[#fcd34d] hover:bg-[#fbbf24] active:bg-[#f59e0b] text-slate-900 font-extrabold text-xl py-3.5 rounded-lg border-b-4 border-[#d97706] shadow-md active:border-b-0 active:translate-y-1 transition-all">
+            블록 세상 들어가기
+        </button>
+    </div>
+</div>
+
+<div id="game-container" class="relative hidden">
+    <!-- 상단 검정 계열 붉은색 탑 바 -->
+    <div class="absolute top-0 left-0 right-0 h-12 bg-[#210508]/90 border-b border-rose-900/40 flex items-center justify-between px-4 z-40 backdrop-blur-sm">
+        
+        <!-- 왼쪽: 스티브 아이콘 + 타이틀 제목 + 확대축소 조절바 인접 통합 정렬 -->
+        <div class="flex items-center gap-4 flex-shrink-0">
+            <div class="text-white font-black tracking-wider text-sm flex items-center gap-2">
+                <!-- 깜빡임 없는 스티브 얼굴 픽셀 아이콘 -->
+                <svg width="22" height="22" viewBox="0 0 8 8" class="rounded-sm flex-shrink-0" style="image-rendering: pixelated;">
+                    <!-- 머리카락 -->
+                    <rect x="0" y="0" width="8" height="2" fill="#4a2c11"/>
+                    <rect x="0" y="2" width="1" height="1" fill="#4a2c11"/>
+                    <rect x="7" y="2" width="1" height="1" fill="#4a2c11"/>
+                    <!-- 피부 기본 -->
+                    <rect x="1" y="2" width="6" height="1" fill="#db9c7b"/>
+                    <rect x="0" y="3" width="8" height="5" fill="#db9c7b"/>
+                    <!-- 양옆 구절 머리 -->
+                    <rect x="0" y="3" width="1" height="2" fill="#4a2c11"/>
+                    <rect x="7" y="3" width="1" height="2" fill="#4a2c11"/>
+                    <!-- 눈 -->
+                    <rect x="1" y="4" width="2" height="1" fill="#ffffff"/>
+                    <rect x="2" y="4" width="1" height="1" fill="#2633a1"/>
+                    <rect x="5" y="4" width="2" height="1" fill="#ffffff"/>
+                    <rect x="5" y="4" width="1" height="1" fill="#2633a1"/>
+                    <!-- 코 -->
+                    <rect x="3" y="5" width="2" height="1" fill="#c4815a"/>
+                    <!-- 수염 및 입 -->
+                    <rect x="2" y="6" width="4" height="1" fill="#5c3e21"/>
+                    <rect x="3" y="7" width="2" height="1" fill="#a65141"/>
+                </svg>
+                <span class="text-white font-black tracking-wider text-xs sm:text-sm whitespace-nowrap">KSMS 블록 세상 v2</span>
+            </div>
+
+            <!-- 확대/축소 표시 조절바 (중간값 9.5에서 시작하도록 조정) -->
+            <div class="flex items-center gap-1.5 bg-rose-950/40 border border-rose-900/30 rounded-full px-3 py-1 pointer-events-auto text-rose-300">
+                <i class="fa-solid fa-minus text-xs" title="축소 표시"></i>
+                <input id="zoom-slider" type="range" min="4" max="15" step="0.1" value="9.5" class="w-16 sm:w-28 accent-rose-500 bg-rose-950 h-1 rounded-lg appearance-none cursor-pointer">
+                <i class="fa-solid fa-plus text-xs" title="확대 표시"></i>
+            </div>
+        </div>
+
+        <!-- 오른쪽: 저장, 불러오기, 사진 및 전체화면 버튼 제어 -->
+        <div class="flex items-center gap-2 flex-shrink-0">
+            <!-- 불러오기 전용 숨김 파일 인풋 -->
+            <input type="file" id="file-input" class="hidden" accept=".ksms">
+            
+            <!-- 저장하기 버튼 -->
+            <button id="save-btn" class="w-8 h-8 rounded bg-rose-950/40 hover:bg-rose-900/60 flex items-center justify-center border border-rose-900/30 text-rose-200 transition-colors pointer-events-auto shadow-md" title="블록 저장하기">
+                <i class="fa-solid fa-download text-sm"></i>
+            </button>
+            
+            <!-- 불러오기 버튼 -->
+            <button id="load-btn" class="w-8 h-8 rounded bg-rose-950/40 hover:bg-rose-900/60 flex items-center justify-center border border-rose-900/30 text-rose-200 transition-colors pointer-events-auto shadow-md" title="블록 불러오기">
+                <i class="fa-solid fa-upload text-sm"></i>
+            </button>
+
+            <!-- 3D 씬 화면만 캡처하여 즉시 다운로드하는 카메라 촬영 버튼 -->
+            <button id="capture-btn" class="w-8 h-8 rounded bg-rose-950/40 hover:bg-rose-900/60 flex items-center justify-center border border-rose-900/30 text-rose-200 transition-colors pointer-events-auto shadow-md" title="화면 스크린샷">
+                <i class="fa-solid fa-camera text-sm"></i>
+            </button>
+            
+            <!-- 사진 버튼 -->
+            <button id="photo-btn" class="w-8 h-8 rounded bg-rose-950/40 hover:bg-rose-900/60 flex items-center justify-center border border-rose-900/30 text-rose-200 transition-colors pointer-events-auto shadow-md" title="새 탭에서 사진 바로보기">
+                <i class="fa-solid fa-image text-sm"></i>
+            </button>
+            
+            <button id="fullscreen-btn" class="w-8 h-8 rounded bg-rose-950/40 hover:bg-rose-900/60 flex items-center justify-center border border-rose-900/30 text-rose-200 transition-colors pointer-events-auto shadow-md" title="전체화면">
+                <i class="fa-solid fa-expand text-sm"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- 3D 렌더링 캔버스 -->
+    <canvas id="game-canvas" class="absolute inset-0 w-full h-full block"></canvas>
+
+    <!-- 좌측 가상 터치패드 영역 (아래쪽에서 1/3 지점인 bottom-[33%]에 정렬) -->
+    <div class="absolute bottom-[33%] left-12 z-20 pointer-events-auto block touch-none">
+        <div id="mobile-joystick" class="w-32 h-32 bg-slate-850/40 border-4 border-slate-600/60 rounded-xl relative flex items-center justify-center backdrop-blur-xs shadow-xl">
+            <!-- 내측 이동 영역 가시화 -->
+            <div class="absolute w-12 h-12 bg-slate-500/30 border border-slate-400/40 rounded-md"></div>
+            <!-- 실제 유저가 터치 시 이동할 노브 -->
+            <div id="joystick-knob" class="w-14 h-14 bg-slate-300/65 border-2 border-white/80 rounded-lg absolute transition-all duration-75 shadow-lg flex items-center justify-center">
+                <div class="w-6 h-6 bg-slate-500/80 rounded-xs"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 우측 모바일 기능 수직이동 컨트롤러 panel (조이스틱과 세로 높이 동일하게 bottom-[33%]에 정렬) -->
+    <div class="absolute bottom-[33%] right-12 z-20 flex flex-col gap-3.5 items-center touch-none pointer-events-auto">
+        <!-- 점프 (상승) 버튼 -->
+        <button id="mobile-jump-btn" class="w-16 h-16 bg-slate-850/40 border-4 border-slate-600/60 rounded-xl flex items-center justify-center shadow-lg active:scale-90 transition-all select-none">
+            <i class="fa-solid fa-arrow-up text-xl text-white/80"></i>
+        </button>
+        
+        <!-- 몸 숙이기 (하강) 버튼 -->
+        <button id="mobile-crouch-btn" class="w-16 h-16 bg-slate-850/40 border-4 border-slate-600/60 rounded-xl flex items-center justify-center shadow-lg active:scale-90 transition-all select-none">
+            <i class="fa-solid fa-arrow-down text-xl text-white/80"></i>
+        </button>
+    </div>
+
+    <!-- 하단 단축바 영역 (조이스틱, 수직 버튼과 대칭되는 투명 스타일 'bg-slate-850/40', 'border-slate-600/60' 적용) -->
+    <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-30 w-[95%] max-w-2xl px-2">
+        <div id="hotbar-container" class="bg-slate-850/40 border-4 border-slate-600/60 rounded-xl p-1.5 flex items-center justify-between gap-1 shadow-2xl backdrop-blur-xs overflow-x-auto pointer-events-auto">
+            <!-- 10가지 색의 블록 슬롯 -->
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="0" data-type="block" data-value="#FF0000" title="빨간색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #FF0000;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="1" data-type="block" data-value="#FFA500" title="오렌지색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #FFA500;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="2" data-type="block" data-value="#FFFF00" title="노란색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #FFFF00;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="3" data-type="block" data-value="#008000" title="초록색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #008000;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="4" data-type="block" data-value="#0000FF" title="파란색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #0000FF;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="5" data-type="block" data-value="#4B0082" title="남색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #4B0082;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="6" data-type="block" data-value="#800080" title="보라색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #800080;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="7" data-type="block" data-value="#FFFFFF" title="흰색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner border border-slate-300" style="background-color: #FFFFFF;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="8" data-type="block" data-value="#808080" title="회색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #808080;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="9" data-type="block" data-value="#000000" title="검정색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #000000;"></span>
+            </button>
+            
+            <!-- 검정색 옆 투명 네모에 빨간 사선이 그어진 전용 삭제(지우개) 슬롯 -->
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0 relative" data-index="10" data-type="eraser" title="블록 삭제">
+                <!-- 내부 테두리를 연한 보라 느낌의 border-slate-400에서 사선과 동일한 선명한 빨간색인 border-red-500으로 수정했습니다 -->
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded border-[3px] border-red-500 relative overflow-hidden" style="background-color: transparent;">
+                    <div class="absolute inset-0 bg-red-500 w-[3px] h-[150%] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-45 shadow-sm"></div>
+                </span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+class SoundEffects {
+    constructor() {
+        this.ctx = null;
+    }
+    init() {
+        if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    }
+    playPlace() {
+        this.init();
+        if (!this.ctx) return;
+        
+        let osc = this.ctx.createOscillator();
+        let gain = this.ctx.createGain();
+        
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.15);
+        
+        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+        
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.15);
+    }
+    playBreak() {
+        this.init();
+        if (!this.ctx) return;
+        
+        let bufferSize = this.ctx.sampleRate * 0.1;
+        let buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        let data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        
+        let noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        
+        let filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 180;
+        
+        let gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+        
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        
+        noise.start();
+        noise.stop(this.ctx.currentTime + 0.1);
+    }
+}
+const sfx = new SoundEffects();
+
+let scene, camera, renderer, controls;
+let nameplateSprite; // 스티브 이름표
+let characterGroup;  // 캐릭터 그룹 구조
+let steveName = "Steve";
+let floorMesh; // 바닥을 명확히 지정하기 위한 변수
+
+// 이스터에그 발동 상태 플래그 (이름에 '쫀지' 입력 시 무제한 범위 설치/삭제 가동)
+let isEasterEgg = false;
+
+// 블록 관리용 데이터
+const blocksMap = new Map(); // key: "x_y_z", value: mesh
+const BLOCK_SIZE = 1;
+const FLOOR_SIZE = 120;
+
+// 액티브 상태 관리
+let selectedToolType = "block"; // "block" | "eraser" (설치모드 기본값)
+let selectedColor = "#FF0000";
+let activeHotbarIndex = 0;
+
+// 캐릭터 이동 조작 데이터
+const keys = { w: false, a: false, s: false, d: false, flyUp: false, flyDown: false };
+const charPhysics = {
+    position: new THREE.Vector3(0, 0, 0),
+    velocity: new THREE.Vector3(0, 0, 0),
+    speed: 0.1,
+    flySpeed: 0.2, // 비행 상승/하강 속도
+    gravity: 0.007,
+    isGrounded: true,
+    isFlying: false, // 크리에이티브 비행 상태
+    height: 1.0 // 가상의 캐릭터 충돌 바운딩용 높이
+};
+
+// 카메라 안정 동기화 추적을 위한 이전 프레임 위치 변수
+const prevCharPos = new THREE.Vector3();
+
+// 가상 조이스틱 (모바일 터치) 컨트롤 상태값
+let touchActive = false;
+let joystickStart = { x: 0, y: 0 };
+let joystickDir = { x: 0, y: 0 };
+
+// 레이캐스터 
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2(0, 0);
+
+function createSteveHeadTextures() {
+    const materials = [];
+    const faces = ['right', 'left', 'top', 'bottom', 'front', 'back'];
+    
+    faces.forEach(face => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        
+        if (face === 'top') {
+            ctx.fillStyle = '#4a2c11'; // 머리카락 갈색
+            ctx.fillRect(0, 0, 64, 64);
+        } else if (face === 'bottom') {
+            ctx.fillStyle = '#db9c7b'; // 살색
+            ctx.fillRect(0, 0, 64, 64);
+        } else if (face === 'front') {
+            ctx.fillStyle = '#db9c7b'; // 피부 배경
+            ctx.fillRect(0, 0, 64, 64);
+            
+            ctx.fillStyle = '#4a2c11'; // 앞머리
+            ctx.fillRect(0, 0, 64, 16);
+            ctx.fillRect(0, 16, 16, 8);
+            ctx.fillRect(48, 16, 16, 8);
+            
+            ctx.fillStyle = '#ffffff'; // 눈
+            ctx.fillRect(8, 32, 16, 8);
+            ctx.fillRect(40, 32, 16, 8);
+            ctx.fillStyle = '#2633a1';
+            ctx.fillRect(16, 32, 8, 8);
+            ctx.fillRect(40, 32, 8, 8);
+            
+            ctx.fillStyle = '#c4815a'; // 코
+            ctx.fillRect(24, 36, 16, 12);
+            ctx.fillStyle = '#5c3e21'; // 수염/입
+            ctx.fillRect(16, 48, 32, 8);
+            ctx.fillStyle = '#a65141'; // 입술
+            ctx.fillRect(24, 52, 16, 4);
+        } else if (face === 'back') {
+            ctx.fillStyle = '#4a2c11'; // 전부 머리카락 (살색 제거)
+            ctx.fillRect(0, 0, 64, 64);
+        } else if (face === 'right') {
+            // 오른쪽 옆면: 뒷머리 방향(-Z축, 캔버스의 오른쪽)으로 머리카락이 길게 내려오도록 텍스처 매핑
+            ctx.fillStyle = '#db9c7b'; // 베이스 피부 (살색)
+            ctx.fillRect(0, 0, 64, 64);
+            ctx.fillStyle = '#4a2c11'; // 머리카락 갈색
+            ctx.fillRect(0, 0, 64, 32); // 윗부분 절반은 항상 머리카락
+            ctx.fillRect(32, 32, 32, 16); // 뒤편 절반 영역에 머리카락 확장 배치 (뒤쪽으로 긴 머리)
+        } else if (face === 'left') {
+            // 왼쪽 옆면: 뒷머리 방향(-Z축, 캔버스의 왼쪽)으로 머리카락이 길게 내려오도록 텍스처 매핑
+            ctx.fillStyle = '#db9c7b'; // 베이스 피부 (살색)
+            ctx.fillRect(0, 0, 64, 64);
+            ctx.fillStyle = '#4a2c11'; // 머리카락 갈색
+            ctx.fillRect(0, 0, 64, 32); // 윗부분 절반은 항상 머리카락
+            ctx.fillRect(0, 32, 32, 16); // 뒤편 절반 영역에 머리카락 확장 배치 (뒤쪽으로 긴 머리)
+        }
+        
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.NearestFilter;
+        materials.push(new THREE.MeshLambertMaterial({ map: texture }));
+    });
+    
+    return materials;
+}
+
+function createSteveArmTextures() {
+    const materials = [];
+    const faces = ['right', 'left', 'top', 'bottom', 'front', 'back'];
+    
+    faces.forEach(face => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 16;
+        canvas.height = 32; // 세로로 긴 팔 형태에 맞춰 캔버스 비율 조정
+        const ctx = canvas.getContext('2d');
+        
+        if (face === 'top') {
+            ctx.fillStyle = '#00cbc9'; // 어깨 윗부분 (소매와 동일한 시안색)
+            ctx.fillRect(0, 0, 16, 32);
+        } else if (face === 'bottom') {
+            ctx.fillStyle = '#db9c7b'; // 손끝 아랫부분 (살색)
+            ctx.fillRect(0, 0, 16, 32);
+        } else {
+            // 앞, 뒤, 좌, 우: 상단 약 40%는 시안색 반팔 소매, 하단 60%는 맨살 피부
+            ctx.fillStyle = '#00cbc9';
+            ctx.fillRect(0, 0, 16, 13); // 반팔 소매 영역
+            ctx.fillStyle = '#db9c7b';
+            ctx.fillRect(0, 13, 16, 19); // 맨살 영역
+            
+            // 소매 단 경계선에 음영 디테일을 추가해 더 입체적인 마인크래프트 반팔티 완성
+            ctx.fillStyle = '#00b0af';
+            ctx.fillRect(0, 12, 16, 1);
+        }
+        
+        const texture = new THREE.CanvasTexture(canvas);
+        // 마인크래프트 특유의 선명한 도트 픽셀 느낌을 위해 필터 옵션 고정
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.NearestFilter;
+        materials.push(new THREE.MeshLambertMaterial({ map: texture }));
+    });
+    
+    return materials;
+}
+
+function createNameplate(name) {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Noto Sans KR 폰트 전용으로 설정 및 텍스트 실제 가로 너비 측정
+    const fontSize = 33; // 50% 커진 기본 폰트 크기
+    ctx.font = `bold ${fontSize}px "Noto Sans KR", sans-serif`;
+    const textMetrics = ctx.measureText(name);
+    const textWidth = textMetrics.width;
+    
+    // 상하 여백과 똑같은 크기의 정밀 좌우 여백 설정 (1:1 패딩 구현)
+    const margin = 16; 
+    
+    const rectWidth = textWidth + (margin * 2);
+    const rectHeight = fontSize + (margin * 2);
+    
+    // 외곽 버퍼 여유를 더해 캔버스 해상도 생성
+    const outerBuffer = 4;
+    canvas.width = rectWidth + (outerBuffer * 2);
+    canvas.height = rectHeight + (outerBuffer * 2);
+    
+    // 캔버스 리사이즈 후 유실되는 폰트 정보 재선언
+    ctx.font = `bold ${fontSize}px "Noto Sans KR", sans-serif`;
+    
+    // 검정색 반투명 라운드 박스 드로잉
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.beginPath();
+    ctx.roundRect(outerBuffer, outerBuffer, rectWidth, rectHeight, 12);
+    ctx.fill();
+    
+    // 흰색 텍스트 렌더링 (상하좌우 완벽 센터 정렬)
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    
+    // 한글 폰트의 미세한 수직 오프셋 기하학적 균형 보정 추가
+    const centerY = outerBuffer + (rectHeight / 2) + (fontSize * 0.05);
+    ctx.fillText(name, outerBuffer + (rectWidth / 2), centerY);
+    
+    const texture = new THREE.CanvasTexture(canvas);
+    const material = new THREE.SpriteMaterial({ map: texture });
+    const sprite = new THREE.Sprite(material);
+    
+    // 3D 월드 내부 스프라이트 크기가 텍스트 길이에 맞춰 왜곡 없이 자동 조정되도록 배율 계산
+    const baseWorldHeight = 0.61875;
+    const aspect = canvas.width / canvas.height;
+    sprite.scale.set(baseWorldHeight * aspect, baseWorldHeight, 1);
+    
+    return sprite;
+}
+
+function buildSteveCharacter() {
+    characterGroup = new THREE.Group();
+    
+    // 1. 머리 (사이즈: 1x1x1)
+    const headGeo = new THREE.BoxGeometry(1, 1, 1);
+    const headMats = createSteveHeadTextures();
+    const head = new THREE.Mesh(headGeo, headMats);
+    head.position.y = 1.5;
+    head.castShadow = true;
+    characterGroup.add(head);
+    
+    // 2. 몸통/상의 (2등신에 적합한 볼륨 구조)
+    const torsoGeo = new THREE.BoxGeometry(0.8, 0.6, 0.4);
+    const torsoMat = new THREE.MeshLambertMaterial({ color: 0x00cbc9 });
+    const torso = new THREE.Mesh(torsoGeo, torsoMat);
+    torso.position.y = 0.7;
+    torso.castShadow = true;
+    characterGroup.add(torso);
+    
+    // 3. 다리
+    const legGeo = new THREE.BoxGeometry(0.35, 0.4, 0.4);
+    legGeo.translate(0, -0.2, 0); // 회전 중심축을 다리의 맨 위쪽(골반)으로 이동시킴
+    const legMat = new THREE.MeshLambertMaterial({ color: 0x3c4fa5 });
+    
+    const leftLeg = new THREE.Mesh(legGeo, legMat);
+    leftLeg.position.set(-0.2, 0.4, 0); // y 위치를 상향 조정
+    leftLeg.name = "leftLeg";
+    leftLeg.castShadow = true;
+    characterGroup.add(leftLeg);
+    
+    const rightLeg = new THREE.Mesh(legGeo, legMat);
+    rightLeg.position.set(0.2, 0.4, 0); // y 위치를 상향 조정
+    rightLeg.name = "rightLeg";
+    rightLeg.castShadow = true;
+    characterGroup.add(rightLeg);
+    
+    // 4. 팔 (반팔 티셔츠 픽셀 텍스처 동적 바인딩)
+    const armGeo = new THREE.BoxGeometry(0.18, 0.6, 0.35);
+    armGeo.translate(0, -0.3, 0); // 회전 중심축을 팔의 맨 위쪽(어깨)으로 이동시킴
+    const armMats = createSteveArmTextures();
+    
+    const leftArm = new THREE.Mesh(armGeo, armMats);
+    leftArm.position.set(-0.5, 1.0, 0); // y 위치를 상향 조정
+    leftArm.name = "leftArm";
+    leftArm.castShadow = true;
+    characterGroup.add(leftArm);
+    
+    const rightArm = new THREE.Mesh(armGeo, armMats);
+    rightArm.position.set(0.5, 1.0, 0); // y 위치를 상향 조정
+    rightArm.name = "rightArm";
+    rightArm.castShadow = true;
+    characterGroup.add(rightArm);
+    
+    // 5. 머리 위 네임플레이트 상자 추가 (머리 위 수직 갭 상향 조정: 2.3 -> 2.6)
+    nameplateSprite = createNameplate(steveName);
+    nameplateSprite.position.y = 2.6;
+    characterGroup.add(nameplateSprite);
+    
+    characterGroup.position.set(0, 0, 0);
+    scene.add(characterGroup);
+    
+    prevCharPos.copy(characterGroup.position);
+}
+
+function initEngine() {
+    const canvas = document.getElementById('game-canvas');
+    
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x8bcbf9);
+    scene.fog = new THREE.FogExp2(0x8bcbf9, 0.012);
+    
+    camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+    
+    // 캡처 기능을 안정적으로 구동하기 위해 preserveDrawingBuffer 옵션을 활성화합니다.
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    
+    // 최소 크기(가장 멀리 축소했을 때)가 3배 더 크도록 최대 비주얼 거리를 15로 대폭 축소 (45 -> 15)
+    controls.maxDistance = 15;
+    controls.minDistance = 4;
+    
+    // 바닥면(90도 = Math.PI/2) 대비 정확히 20도 고도 제한 적용
+    controls.maxPolarAngle = Math.PI * (70 / 180); 
+    controls.minPolarAngle = 0; 
+    
+    // 모바일/태블릿 등 스마트패드 기기에서 두 손가락 핀치 줌을 완전히 원천 차단
+    // OrbitControls의 touches 속성에서 두 손가락 동작(TWO)을 null(없음)로 강제 지정합니다.
+    controls.touches = {
+        ONE: THREE.TOUCH.ROTATE,
+        TWO: null
+    };
+    
+    // 초기 카메라 배치 각도를 바닥면 기준 30도 높이로 설정
+    // 4와 15의 중간값은 9.5이므로, 시작 거리를 정확히 9.5로 동기화합니다.
+    const startDist = 9.5;
+    const rad30 = Math.PI / 6; // 30도
+    camera.position.set(
+        0, 
+        startDist * Math.sin(rad30) + 1.5, 
+        startDist * Math.cos(rad30)
+    );
+    controls.target.set(0, 1, 0);
+    controls.update();
+    
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+    scene.add(ambientLight);
+    
+    const sunLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    sunLight.position.set(20, 50, 10);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 0.5;
+    sunLight.shadow.camera.far = 150;
+    
+    const d = 40;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+    
+    // 120x120 대형 지면 타일 제작
+    const floorGeo = new THREE.BoxGeometry(FLOOR_SIZE, 1, FLOOR_SIZE);
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0x59893d });
+    floorMesh = new THREE.Mesh(floorGeo, floorMat); 
+    floorMesh.position.y = -0.5;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+    
+    const gridHelper = new THREE.GridHelper(FLOOR_SIZE, FLOOR_SIZE, 0x466d2e, 0x4d7535);
+    gridHelper.position.y = 0.01;
+    scene.add(gridHelper);
+    
+    buildSteveCharacter();
+}
+
+// 캐릭터 바운딩 박스와 특정 가상 좌표간의 입체 오버랩 충돌 감지 헬퍼 함수
+function checkCollision(px, py, pz) {
+    const r = 0.35;    // 캐릭터 평면 반경 (X, Z)
+    const h = 1.95;   // 캐릭터 키 높이 (Y)
+    
+    const pMinX = px - r;
+    const pMaxX = px + r;
+    const pMinZ = pz - r;
+    const pMaxZ = pz + r;
+    const pMinY = py;
+    const pMaxY = py + h;
+    
+    // 캐릭터 인접 정수 그리드 범위에 한해서만 탐색 루프 (연산 부하 최소화)
+    const minBx = Math.floor(px - r - 0.5);
+    const maxBx = Math.floor(px + r + 0.5);
+    const minBy = Math.floor(py - 0.5);
+    const maxBy = Math.floor(py + h + 0.5);
+    const minBz = Math.floor(pz - r - 0.5);
+    const maxBz = Math.floor(pz + r + 0.5);
+    
+    for (let x = minBx; x <= maxBx; x++) {
+        for (let y = minBy; y <= maxBy; y++) {
+            for (let z = minBz; z <= maxBz; z++) {
+                const key = `${x + 0.5}_${y + 0.5}_${z + 0.5}`;
+                if (blocksMap.has(key)) {
+                    // 설치된 블록의 바운딩 박스 범위 정의
+                    const bMinX = x;
+                    const bMaxX = x + 1;
+                    const bMinY = y;
+                    const bMaxY = y + 1;
+                    const bMinZ = z;
+                    const bMaxZ = z + 1;
+                    
+                    // AABB 오버랩 교차 검사 실행
+                    if (pMaxX > bMinX && pMinX < bMaxX &&
+                        pMaxY > bMinY && pMinY < bMaxY &&
+                        pMaxZ > bMinZ && pMinZ < bMaxZ) {
+                        return true; // 충돌 발생함
+                    }
+                }
+            }
+        }
+    }
+    return false; // 충돌 없음
+}
+
+function handleInteract() {
+    raycaster.setFromCamera(mouse, camera);
+    
+    const intersectables = [floorMesh]; 
+    blocksMap.forEach(mesh => intersectables.push(mesh));
+    
+    const intersects = raycaster.intersectObjects(intersectables);
+    
+    if (intersects.length > 0) {
+        const hit = intersects[0];
+        let targetPos = new THREE.Vector3();
+        
+        if (selectedToolType === "eraser") {
+            if (hit.object !== floorMesh) { 
+                targetPos.copy(hit.object.position);
+            } else {
+                return; 
+            }
+        } else {
+            // 면 노멀을 고려해 설치 타겟 위치 설정
+            targetPos.copy(hit.point).add(hit.face.normal.clone().multiplyScalar(0.5));
+            
+            // 바닥면 격자 칸 한가운데 쏙 들어가도록 정밀 격자화 정렬 보정
+            targetPos.x = Math.floor(targetPos.x) + 0.5;
+            targetPos.y = Math.floor(targetPos.y) + 0.5;
+            targetPos.z = Math.floor(targetPos.z) + 0.5;
+            
+            if (targetPos.y < 0.5) targetPos.y = 0.5; 
+        }
+        
+        // 캐릭터 중심 기준 설치 가능 조건 계산 (기본 6.5칸 이내)
+        const distToChar = charPhysics.position.distanceTo(targetPos);
+        
+        // 이스터에그 'isEasterEgg' 활성화 시 거리 무제한(제한 검사 전면 우회 패스)
+        if (isEasterEgg || distToChar <= 6.5) { 
+            const limit = FLOOR_SIZE / 2;
+            if (Math.abs(targetPos.x) < limit && Math.abs(targetPos.z) < limit) {
+                const key = `${targetPos.x}_${targetPos.y}_${targetPos.z}`;
+                
+                if (selectedToolType === "eraser") {
+                    const blockMesh = blocksMap.get(key);
+                    if (blockMesh) {
+                        scene.remove(blockMesh);
+                        blockMesh.geometry.dispose();
+                        if (Array.isArray(blockMesh.material)) {
+                            blockMesh.material.forEach(m => m.dispose());
+                        } else {
+                            blockMesh.material.dispose();
+                        }
+                        blocksMap.delete(key);
+                        sfx.playBreak();
+                    }
+                } else {
+                    // [Goal 1] 캐릭터 영역에 블록이 겹쳐서 설치되는 조작 차단 검사
+                    if (selectedToolType !== "eraser") {
+                        const r = 0.35;
+                        const h = 1.95;
+                        const pMinX = charPhysics.position.x - r;
+                        const pMaxX = charPhysics.position.x + r;
+                        const pMinZ = charPhysics.position.z - r;
+                        const pMaxZ = charPhysics.position.z + r;
+                        const pMinY = charPhysics.position.y;
+                        const pMaxY = charPhysics.position.y + h;
+                        
+                        const bMinX = targetPos.x - 0.5;
+                        const bMaxX = targetPos.x + 0.5;
+                        const bMinY = targetPos.y - 0.5;
+                        const bMaxY = targetPos.y + 0.5;
+                        const bMinZ = targetPos.z - 0.5;
+                        const bMaxZ = targetPos.z + 0.5;
+                        
+                        if (pMaxX > bMinX && pMinX < bMaxX &&
+                            pMaxY > bMinY && pMinY < bMaxY &&
+                            pMaxZ > bMinZ && pMinZ < bMaxZ) {
+                            return; // 설치 거부 (경고 메시지 없이 무반응 처리)
+                        }
+                    }
+
+                    if (!blocksMap.has(key)) {
+                        // 겹침 현상 방지를 위해 실제 크기보다 0.02 작게(0.98) 생성
+                        const geometry = new THREE.BoxGeometry(0.98, 0.98, 0.98); 
+                        const material = new THREE.MeshLambertMaterial({ 
+                            color: selectedColor,
+                        });
+                        
+                        const newBlock = new THREE.Mesh(geometry, material);
+                        newBlock.position.copy(targetPos);
+                        newBlock.castShadow = true;
+                        newBlock.receiveShadow = true;
+                        
+                        scene.add(newBlock);
+                        blocksMap.set(key, newBlock);
+                        sfx.playPlace();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 빌드한 블록 데이터를 좌표와 색상 조합의 JSON 데이터 파일 형태로 내보내는 함수
+function saveWorldToFile() {
+    const blockData = [];
+    blocksMap.forEach((mesh, key) => {
+        const [x, y, z] = key.split('_').map(Number);
+        const color = "#" + mesh.material.color.getHexString();
+        blockData.push({ x, y, z, color });
+    });
+    
+    const jsonStr = JSON.stringify(blockData, null, 2);
+    const blob = new Blob([jsonStr], { type: "application/json" });
+    
+    // 파일명 매핑 포맷: KSMS-yymmdd-hhmmss.ksms
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const hh = String(now.getHours()).padStart(2, '0');
+    const min = String(now.getMinutes()).padStart(2, '0');
+    const ss = String(now.getSeconds()).padStart(2, '0');
+    const filename = `KSMS-${yy}${mm}${dd}-${hh}${min}${ss}.ksms`;
+    
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(link.href);
+}
+
+// .ksms 로컬 파일 데이터를 해석하여 3D 블록 월드로 실시간 복원하는 불러오기 함수
+function loadWorldFromFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+        try {
+            const blockData = JSON.parse(evt.target.result);
+            if (!Array.isArray(blockData)) {
+                throw new Error("Invalid Format");
+            }
+            
+            // 기존 씬 상에 배치되었던 모든 블록 클리어 및 가비지 콜렉팅
+            blocksMap.forEach((mesh) => {
+                scene.remove(mesh);
+                mesh.geometry.dispose();
+                if (Array.isArray(mesh.material)) {
+                    mesh.material.forEach(m => m.dispose());
+                } else {
+                    mesh.material.dispose();
+                }
+            });
+            blocksMap.clear();
+            
+            // 새 파일 데이터 좌표 매핑을 바탕으로 복원 건설 실시
+            blockData.forEach(data => {
+                const key = `${data.x}_${data.y}_${data.z}`;
+                const geometry = new THREE.BoxGeometry(0.98, 0.98, 0.98); 
+                const material = new THREE.MeshLambertMaterial({ color: data.color });
+                const newBlock = new THREE.Mesh(geometry, material);
+                
+                newBlock.position.set(data.x, data.y, data.z);
+                newBlock.castShadow = true;
+                newBlock.receiveShadow = true;
+                
+                scene.add(newBlock);
+                blocksMap.set(key, newBlock);
+            });
+            
+            // 인풋 선택값 리셋
+            e.target.value = "";
+            sfx.playPlace(); // 불러오기 완료 피드백 사운드
+        } catch (err) {
+            console.error("파일 불러오기 오류: ", err);
+            e.target.value = "";
+        }
+    };
+    reader.readAsText(file);
+}
+
+function setupTouchControls() {
+    const joystick = document.getElementById('mobile-joystick');
+    const knob = document.getElementById('joystick-knob');
+    let isJoyDragging = false;
+    
+    const handleStart = (clientX, clientY) => {
+        isJoyDragging = true;
+        touchActive = true;
+        
+        // 조이스틱 사용 중에는 줌 오작동 방지를 위해 줌 및 팬 기능만 비활성화
+        if (controls) {
+            controls.enableZoom = false;
+            controls.enablePan = false;
+        }
+        
+        const rect = joystick.getBoundingClientRect();
+        joystickStart.x = clientX - (rect.left + rect.width / 2);
+        joystickStart.y = clientY - (rect.top + rect.height / 2);
+    };
+    
+    const handleMove = (clientX, clientY) => {
+        if (!isJoyDragging) return;
+        const rect = joystick.getBoundingClientRect();
+        
+        const curX = clientX - (rect.left + rect.width / 2);
+        const curY = clientY - (rect.top + rect.height / 2);
+        
+        let dx = curX - joystickStart.x;
+        let dy = curY - joystickStart.y;
+        
+        const maxDist = 48;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        
+        if (dist > maxDist) {
+            dx = (dx / dist) * maxDist;
+            dy = (dy / dist) * maxDist;
+        }
+        
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        
+        joystickDir.x = dx / maxDist;
+        joystickDir.y = -dy / maxDist;
+    };
+    
+    const handleEnd = () => {
+        isJoyDragging = false;
+        touchActive = false;
+        
+        // 조이스틱 조작이 끝나면 줌 복구
+        if (controls) {
+            controls.enableZoom = true;
+            controls.enablePan = true;
+        }
+        
+        knob.style.transform = `translate(0px, 0px)`;
+        joystickDir.x = 0;
+        joystickDir.y = 0;
+    };
+    
+    // 조이스틱 포인터 이벤트 바인딩 (모바일 및 PC 호환 통합)
+    joystick.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        joystick.setPointerCapture(e.pointerId);
+        handleStart(e.clientX, e.clientY);
+    });
+    
+    joystick.addEventListener('pointermove', (e) => {
+        if (!isJoyDragging) return;
+        e.stopPropagation();
+        e.preventDefault();
+        handleMove(e.clientX, e.clientY);
+    });
+    
+    const onPointerUp = (e) => {
+        if (!isJoyDragging) return;
+        e.stopPropagation();
+        e.preventDefault();
+        joystick.releasePointerCapture(e.pointerId);
+        handleEnd();
+    };
+    
+    joystick.addEventListener('pointerup', onPointerUp);
+    joystick.addEventListener('pointercancel', onPointerUp);
+    
+    // 점프 / 비행상승 수직이동 버튼 설정
+    const jumpBtn = document.getElementById('mobile-jump-btn');
+    const startJump = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        keys.flyUp = true;
+    };
+    const endJump = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        keys.flyUp = false;
+    };
+    jumpBtn.addEventListener('pointerdown', startJump);
+    jumpBtn.addEventListener('pointerup', endJump);
+    jumpBtn.addEventListener('pointercancel', endJump);
+    jumpBtn.addEventListener('pointerleave', endJump);
+    
+    // 하강 수직이동 버튼 설정 (크리에이티브 하강)
+    const crouchBtn = document.getElementById('mobile-crouch-btn');
+    const startCrouch = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        keys.flyDown = true;
+    };
+    const endCrouch = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        keys.flyDown = false;
+    };
+    crouchBtn.addEventListener('pointerdown', startCrouch);
+    crouchBtn.addEventListener('pointerup', endCrouch);
+    crouchBtn.addEventListener('pointercancel', endCrouch);
+    crouchBtn.addEventListener('pointerleave', endCrouch);
+}
+
+function selectHotbar(index) {
+    activeHotbarIndex = index;
+    const slots = document.querySelectorAll('.hotbar-slot');
+    
+    slots.forEach(slot => slot.classList.remove('active'));
+    
+    const activeSlot = document.querySelector(`.hotbar-slot[data-index="${index}"]`);
+    if (activeSlot) {
+        activeSlot.classList.add('active');
+        if (activeSlot.getAttribute('data-type') === 'eraser') {
+            selectedToolType = 'eraser';
+        } else {
+            selectedToolType = 'block';
+            selectedColor = activeSlot.getAttribute('data-value');
+        }
+    }
+}
+
+function setupEventListeners() {
+    // 키보드 조작 매핑
+    window.addEventListener('keydown', (e) => {
+        const key = e.key.toLowerCase();
+        if (key === 'w' || e.key === 'ArrowUp') keys.w = true;
+        if (key === 'a' || e.key === 'ArrowLeft') keys.a = true;
+        if (key === 's' || e.key === 'ArrowDown') keys.s = true;
+        if (key === 'd' || e.key === 'ArrowRight') keys.d = true;
+        if (e.key === ' ') {
+            keys.flyUp = true;
+            e.preventDefault();
+        }
+        if (e.key === 'Shift') {
+            keys.flyDown = true;
+            e.preventDefault();
+        }
+        
+        if (/[1-9]/.test(e.key)) {
+            selectHotbar(parseInt(e.key) - 1);
+        } else if (e.key === '0') {
+            selectHotbar(9);
+        } else if (e.key === '-' || e.key === '_') {
+            selectHotbar(10);
+        }
+    });
+    
+    window.addEventListener('keyup', (e) => {
+        const key = e.key.toLowerCase();
+        if (key === 'w' || e.key === 'ArrowUp') keys.w = false;
+        if (key === 'a' || e.key === 'ArrowLeft') keys.a = false;
+        if (key === 's' || e.key === 'ArrowDown') keys.s = false;
+        if (key === 'd' || e.key === 'ArrowRight') keys.d = false;
+        if (e.key === ' ') keys.flyUp = false;
+        if (e.key === 'Shift') keys.flyDown = false;
+    });
+
+    const canvas = document.getElementById('game-canvas');
+    let isPointerActive = false;
+    let pointerStartX = 0, pointerStartY = 0;
+    let pointerMoved = false;
+    
+    // 모바일 1:1 드래그 방향전환 동적 추적 상태값
+    let isTouchRotating = false;
+    let touchRotateStartX = 0;
+    let touchRotateStartY = 0;
+    let activeRotatePointerId = null; // 스마트패드 멀티터치 방지를 위해 전용 포인터 ID 추적 장치 추가
+    
+    // 3D 캔버스 포인터 이벤트 제어로 설치/삭제 정합성 100% 확보
+    canvas.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return; // 마우스 좌클릭만 허용
+        
+        isPointerActive = true;
+        pointerMoved = false;
+        pointerStartX = e.clientX;
+        pointerStartY = e.clientY;
+
+        // 스마트패드/모바일 터치 이동 중 화면 시점 전환을 위한 하이브리드 수동 제어 개시
+        if (e.pointerType === 'touch') {
+            // 다른 손가락이 이미 회전을 주도하고 있는 경우(멀티터치 좌표 탈취 차단) 무시
+            if (activeRotatePointerId === null) {
+                activeRotatePointerId = e.pointerId;
+                isTouchRotating = true;
+                touchRotateStartX = e.clientX;
+                touchRotateStartY = e.clientY;
+                controls.enabled = false; // 충돌을 막기 위해 터치 시점 변경 중 OrbitControls 비활성화
+            }
+        }
+        
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+    
+    canvas.addEventListener('pointermove', (e) => {
+        if (!isPointerActive) return;
+        
+        const dx = e.clientX - pointerStartX;
+        const dy = e.clientY - pointerStartY;
+        // 드래그 임계값 10px 설정으로 화면 회전과 클릭 완벽 분리
+        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+            pointerMoved = true;
+        }
+
+        // 터치 시점 이동이 활성화되었으며, 최초 시점 이동을 시도한 손가람 ID인 경우에만 회전각 갱신
+        if (isTouchRotating && e.pointerType === 'touch' && e.pointerId === activeRotatePointerId) {
+            const deltaX = e.clientX - touchRotateStartX;
+            const deltaY = e.clientY - touchRotateStartY;
+            touchRotateStartX = e.clientX;
+            touchRotateStartY = e.clientY;
+
+            // 카메라 위치 계산식
+            const offset = new THREE.Vector3().subVectors(camera.position, controls.target);
+            const spherical = new THREE.Spherical().setFromVector3(offset);
+
+            // 좌우(Theta), 상하(Phi) 회전율 누적 계산
+            spherical.theta -= deltaX * 0.005;
+            spherical.phi -= deltaY * 0.005;
+
+            // 기존에 정의된 카메라 polar 각도 경계 내로 clamping 처리
+            spherical.phi = Math.max(controls.minPolarAngle, Math.min(controls.maxPolarAngle, spherical.phi));
+            spherical.makeSafe();
+
+            offset.setFromSpherical(spherical);
+            camera.position.copy(controls.target).add(offset);
+            camera.lookAt(controls.target);
+        }
+        
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+    
+    const endTouchRotation = (e) => {
+        // e가 존재하고 해제된 터치포인트 ID가 activeRotatePointerId와 다르면 무시
+        if (e && e.pointerId !== activeRotatePointerId) return;
+
+        isPointerActive = false;
+        if (isTouchRotating) {
+            isTouchRotating = false;
+            controls.enabled = true; // 터치가 끝나면 OrbitControls 제어권 복구
+        }
+        activeRotatePointerId = null;
+    };
+
+    canvas.addEventListener('pointerup', (e) => {
+        if (!isPointerActive) return;
+        
+        const isTargetPointer = (e.pointerId === activeRotatePointerId);
+        endTouchRotation(e);
+        
+        // 화면을 크게 돌린게 아니라면 정밀 설치 실행
+        if (!pointerMoved && (e.pointerType === 'mouse' || isTargetPointer)) {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            handleInteract();
+        }
+    });
+
+    canvas.addEventListener('pointercancel', endTouchRotation);
+    canvas.addEventListener('pointerleave', endTouchRotation);
+
+    // UI 요소에서 발생하는 포인터 이벤트 of 버블링을 전면 차단하여 3D 엔진 클릭 무시 확보
+    const uiContainers = [
+        document.getElementById('mobile-joystick'),
+        document.getElementById('mobile-jump-btn'),
+        document.getElementById('mobile-crouch-btn'),
+        document.getElementById('hotbar-container'),
+        document.getElementById('fullscreen-btn'),
+        document.getElementById('capture-btn'),
+        document.getElementById('photo-btn'),
+        document.getElementById('save-btn'),
+        document.getElementById('load-btn'),
+        document.getElementById('zoom-slider')
+    ];
+    uiContainers.forEach(el => {
+        if (el) {
+            el.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+            });
+            el.addEventListener('pointerup', (e) => {
+                e.stopPropagation();
+            });
+        }
+    });
+
+    // 단축바 슬롯 클릭 리스너 설정
+    document.querySelectorAll('.hotbar-slot').forEach(slot => {
+        slot.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const index = parseInt(slot.getAttribute('data-index'));
+            selectHotbar(index);
+        });
+    });
+
+    // 상단바 줌 컨트롤 조절 로직 연동
+    const zoomSlider = document.getElementById('zoom-slider');
+    
+    const setZoomDistance = (dist) => {
+        const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+        camera.position.copy(controls.target).addScaledVector(dir, dist);
+        controls.update();
+    };
+    
+    zoomSlider.addEventListener('input', (e) => {
+        // 슬라이더 조절 범위를 최적 연동 (최대 줌아웃 거리가 15이므로 역산식: 19 - sliderValue)
+        const targetDist = 19 - parseFloat(e.target.value);
+        setZoomDistance(targetDist);
+    });
+
+    // 저장 버튼 클릭 시 파일 내보내기 연동
+    const saveBtn = document.getElementById('save-btn');
+    saveBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        saveWorldToFile();
+    });
+
+    // 불러오기 버튼 클릭 시 가상 숨김 인풋 트리거 연동
+    const loadBtn = document.getElementById('load-btn');
+    const fileInput = document.getElementById('file-input');
+    loadBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.click();
+    });
+    fileInput.addEventListener('change', loadWorldFromFile);
+
+    // 카메라 캡처 기능 바인딩 (3D 씬 화면만 캡처하여 즉시 다운로드하는 카메라 촬영 버튼)
+    const captureBtn = document.getElementById('capture-btn');
+    captureBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        
+        // 렌더링 컨텍스트를 한번 갱신한 후 이미지 데이터를 추출합니다.
+        renderer.render(scene, camera);
+        const dataURL = renderer.domElement.toDataURL('image/png');
+        
+        // 파일명 매핑 포맷: KSMS-yymmdd-hhmmss.png
+        const now = new Date();
+        const yy = String(now.getFullYear()).slice(-2);
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const hh = String(now.getHours()).padStart(2, '0');
+        const min = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        const filename = `KSMS-${yy}${mm}${dd}-${hh}${min}${ss}.png`;
+        
+        // 지정된 파일명으로 즉시 다운로드 수행
+        const downloadLink = document.createElement('a');
+        downloadLink.href = dataURL;
+        downloadLink.download = filename;
+        downloadLink.click();
+    });
+
+    // 사진 버튼 클릭 시 새 탭에서 안내문구 없이 오직 캡처 이미지만 표시하는 로직 바인딩
+    const photoBtn = document.getElementById('photo-btn');
+    photoBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        
+        renderer.render(scene, camera);
+        const dataURL = renderer.domElement.toDataURL('image/png');
+        
+        const newTab = window.open();
+        if (newTab) {
+            newTab.document.write(`
+                <html>
+                <head>
+                    <title>KSMS Photo</title>
+                    <style>
+                        body {
+                            margin: 0;
+                            padding: 0;
+                            background-color: #000000;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            height: 100vh;
+                            overflow: hidden;
+                        }
+                        img {
+                            max-width: 100%;
+                            max-height: 100%;
+                            object-fit: contain;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <img src="${dataURL}" />
+                </body>
+                </html>
+            `);
+            newTab.document.close();
+        }
+    });
+
+    // 전체화면 토글 기능 바인딩
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    fullscreenBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().then(() => {
+                fullscreenBtn.innerHTML = '<i class="fa-solid fa-compress text-sm"></i>';
+            }).catch(err => {
+                console.log("전체화면 에러: ", err);
+            });
+        } else {
+            document.exitFullscreen().then(() => {
+                fullscreenBtn.innerHTML = '<i class="fa-solid fa-expand text-sm"></i>';
+            });
+        }
+    });
+
+    // iOS/Safari의 비표준 모바일 제스처 축소 방지 규칙 유지
+    document.addEventListener('gesturestart', function(e) {
+        e.preventDefault();
+    });
+
+    // 반응형 크기 변경 로직
+    window.addEventListener('resize', onWindowResize);
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', onWindowResize);
+    }
+}
+
+// 스마트패드(특히 iPad) 가상 키보드 슬라이드 상황의 해상도 왜곡을 완벽 방지하는 동적 뷰포트 크기 제어 함수
+function onWindowResize() {
+    const width = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height);
+}
+
+function updatePhysics() {
+    prevCharPos.copy(charPhysics.position);
+
+    let moveX = 0;
+    let moveZ = 0;
+    
+    if (keys.w) moveZ -= 1;
+    if (keys.s) moveZ += 1;
+    if (keys.a) moveX -= 1;
+    if (keys.d) moveX += 1;
+    
+    if (touchActive) {
+        moveX = joystickDir.x;
+        moveZ = -joystickDir.y;
+    }
+    
+    const moveVector = new THREE.Vector3(moveX, 0, moveZ);
+    
+    if (moveVector.lengthSq() > 0) {
+        moveVector.normalize();
+        
+        const camDir = new THREE.Vector3();
+        camera.getWorldDirection(camDir);
+        camDir.y = 0; 
+        camDir.normalize();
+        
+        const camRight = new THREE.Vector3();
+        camRight.crossVectors(camera.up, camDir).normalize().negate();
+        
+        const finalDir = new THREE.Vector3()
+            .addScaledVector(camDir, -moveZ) 
+            .addScaledVector(camRight, moveX); 
+            
+        finalDir.normalize();
+        
+        // [Goal 2] 이동하고자 하는 x, z 방향의 가상 충돌 계산
+        const targetX = charPhysics.position.x + finalDir.x * charPhysics.speed;
+        const targetZ = charPhysics.position.z + finalDir.z * charPhysics.speed;
+        
+        // X축 및 Z축 각각 충돌 독립 검사를 적용해 모서리를 스치듯 미끄러지는 부드러운 움직임 구현
+        if (!checkCollision(targetX, charPhysics.position.y, charPhysics.position.z)) {
+            charPhysics.position.x = targetX;
+        }
+        if (!checkCollision(charPhysics.position.x, charPhysics.position.y, targetZ)) {
+            charPhysics.position.z = targetZ;
+        }
+        
+        const targetAngle = Math.atan2(finalDir.x, finalDir.z);
+        characterGroup.rotation.y = targetAngle;
+        
+        const time = Date.now() * 0.012;
+        const swing = Math.sin(time) * 0.5;
+        
+        const leftLeg = characterGroup.getObjectByName("leftLeg");
+        const rightLeg = characterGroup.getObjectByName("rightLeg");
+        const leftArm = characterGroup.getObjectByName("leftArm");
+        const rightArm = characterGroup.getObjectByName("rightArm");
+        
+        if (leftLeg) leftLeg.rotation.x = swing;
+        if (rightLeg) rightLeg.rotation.x = -swing;
+        if (leftArm) leftArm.rotation.x = -swing;
+        if (rightArm) rightArm.rotation.x = swing;
+    } else {
+        const leftLeg = characterGroup.getObjectByName("leftLeg");
+        const rightLeg = characterGroup.getObjectByName("rightLeg");
+        const leftArm = characterGroup.getObjectByName("leftArm");
+        const rightArm = characterGroup.getObjectByName("rightArm");
+        
+        if (leftLeg) leftLeg.rotation.x = 0;
+        if (rightLeg) rightLeg.rotation.x = 0;
+        if (leftArm) leftArm.rotation.x = 0;
+        if (rightArm) rightArm.rotation.x = 0;
+    }
+    
+    // 크리에이티브 모드 비행 로직 
+    let verticalMove = 0;
+    if (keys.flyUp) {
+        charPhysics.isFlying = true;
+        verticalMove = charPhysics.flySpeed;
+        charPhysics.velocity.y = 0; // 날 때 중력 가속도 초기화
+    } else if (keys.flyDown) {
+        charPhysics.isFlying = true;
+        verticalMove = -charPhysics.flySpeed;
+        charPhysics.velocity.y = 0;
+    }
+    
+    // 비행 중이 아닐 때만 중력의 영향을 받음
+    if (!charPhysics.isFlying) {
+        charPhysics.velocity.y -= charPhysics.gravity;
+        verticalMove = charPhysics.velocity.y;
+    }
+    
+    // [Goal 2] Y축(수직) 이동 및 고도 충돌/낙하 연산 체계 고도화
+    let testY = charPhysics.position.y + verticalMove;
+    
+    // 바닥면 한계선 (y=0) 강제 충돌 체크
+    if (testY < 0) {
+        testY = 0;
+        charPhysics.velocity.y = 0;
+        charPhysics.isGrounded = true;
+        charPhysics.isFlying = false; 
+    } else {
+        // 공중에 떠 있는 상황에서 실시간 3D 공간 충돌성 비교 검사
+        if (verticalMove < 0) { // 하강 혹은 자유낙하 중
+            if (checkCollision(charPhysics.position.x, testY, charPhysics.position.z)) {
+                // 내 발 밑에 닿은 가장 높은 설치형 블록 탐색
+                let highestBlockBelow = -0.5;
+                blocksMap.forEach((mesh, key) => {
+                    const coords = key.split('_').map(Number);
+                    const bx = coords[0];
+                    const by = coords[1];
+                    const bz = coords[2];
+                    // 수평 거리 한계를 수학적으로 일관되게 0.85로 설정하고, 
+                    // 낙하 프레임 오차를 극복하기 위해 높이 여유를 by + 0.4로 정교화하여 끼임 현상을 방지합니다.
+                    if (Math.abs(charPhysics.position.x - bx) < 0.85 && Math.abs(charPhysics.position.z - bz) < 0.85) {
+                        if (by > highestBlockBelow && charPhysics.position.y >= by + 0.4) {
+                            highestBlockBelow = by;
+                        }
+                    }
+                });
+                // 블록 윗면에 정확히 발끝 안착
+                testY = highestBlockBelow + 0.5;
+                charPhysics.velocity.y = 0;
+                charPhysics.isGrounded = true;
+                charPhysics.isFlying = false; 
+            } else {
+                charPhysics.isGrounded = false;
+            }
+        } else if (verticalMove > 0) { // 상승 혹은 제자리 비상 중
+            if (checkCollision(charPhysics.position.x, testY, charPhysics.position.z)) {
+                // 머리 위에 블록 천장이 닿은 경우 상승 수직 가속도 0으로 차단 및 복귀
+                charPhysics.velocity.y = 0;
+                testY = charPhysics.position.y; 
+            }
+        }
+    }
+    
+    // 최종 산출된 충돌 검증 완료 고도 대입
+    charPhysics.position.y = testY;
+    
+    const edgeLimit = FLOOR_SIZE / 2 - 1;
+    if (charPhysics.position.x > edgeLimit) charPhysics.position.x = edgeLimit;
+    if (charPhysics.position.x < -edgeLimit) charPhysics.position.x = -edgeLimit;
+    if (charPhysics.position.z > edgeLimit) charPhysics.position.z = edgeLimit;
+    if (charPhysics.position.z < -edgeLimit) charPhysics.position.z = -edgeLimit;
+    
+    // 상승 조작 및 비행 시 최대 높이를 블록 60칸 높이(y = 60.0)로 엄격히 제한
+    if (charPhysics.position.y > 60.0) {
+        charPhysics.position.y = 60.0;
+        if (charPhysics.velocity.y > 0) {
+            charPhysics.velocity.y = 0;
+        }
+    }
+    
+    characterGroup.position.copy(charPhysics.position);
+    
+    // 카메라-캐릭터 동기화 평행 보정
+    const deltaMove = new THREE.Vector3().subVectors(charPhysics.position, prevCharPos);
+    camera.position.add(deltaMove);
+
+    // OrbitControls에서 현재 카메라와 타겟 사이의 거리 구하기
+    const cameraDist = camera.position.distanceTo(controls.target);
+
+    // 마우스 휠 동작 시 상단 슬라이더 바 값 실시간으로 동기화 역추적 연동 (범위 4 ~ 15)
+    const zoomSlider = document.getElementById('zoom-slider');
+    if (zoomSlider && document.activeElement !== zoomSlider) {
+        // 역산 식 적용: sliderValue = 19 - cameraDistance
+        zoomSlider.value = Math.round(19 - cameraDist);
+    }
+
+    // 확대 및 축소(줌인/줌아웃) 시 삼각비를 역산하여 캐릭터를 항상 완벽히 화면 하단 1/3 높이 지점에 수렴시킴
+    const fovRad = (camera.fov * Math.PI) / 180;
+    const halfHeightAtDistance = cameraDist * Math.tan(fovRad / 2);
+    const targetYOffset = halfHeightAtDistance / 3.0; // 화면 1/3 높이 오프셋 계산값
+
+    // 타겟 좌표 고정
+    controls.target.copy(charPhysics.position).add(new THREE.Vector3(0, targetYOffset, 0));
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    
+    updatePhysics();
+    
+    if (nameplateSprite) {
+        nameplateSprite.quaternion.copy(camera.quaternion);
+    }
+    
+    controls.update();
+    renderer.render(scene, camera);
+}
+
+const startBtn = document.getElementById('start-btn');
+const usernameInput = document.getElementById('username-input');
+const errorMsg = document.getElementById('error-msg');
+
+function tryEnterGame() {
+    const inputName = usernameInput.value.trim();
+    if (!inputName) {
+        // 이름 미입력 시 에러 경고 노출 및 입력 포커스
+        errorMsg.classList.remove('hidden');
+        usernameInput.classList.add('border-rose-500');
+        usernameInput.focus();
+        return;
+    }
+    
+    // [이스터에그 감지 시스템] 이름으로 '쫀지'를 타이핑한 경우 이름표는 조기석으로 치환, 범위제한 플래그 On
+    if (inputName === '쫀지') {
+        steveName = '조기석';
+        isEasterEgg = true;
+    } else {
+        steveName = inputName;
+        isEasterEgg = false;
+    }
+    
+    sfx.init();
+    
+    document.getElementById('setup-modal').classList.add('hidden');
+    document.getElementById('game-container').classList.remove('hidden');
+    
+    initEngine();
+    setupEventListeners();
+    setupTouchControls();
+    selectHotbar(0); 
+    
+    animate();
+
+    // 스마트패드 가상 키보드가 완전히 내려간 시점에 맞춰 단계적(0.1초~0.5초)으로 뷰포트를 강제 보정 및 리사이징 수행
+    setTimeout(onWindowResize, 100);
+    setTimeout(onWindowResize, 300);
+    setTimeout(onWindowResize, 500);
+}
+
+// 실시간 에러 테두리 초기화
+usernameInput.addEventListener('input', () => {
+    if (usernameInput.value.trim()) {
+        errorMsg.classList.add('hidden');
+        usernameInput.classList.remove('border-rose-500');
+    }
+});
+
+startBtn.addEventListener('click', tryEnterGame);
+usernameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        tryEnterGame();
+    }
+});
+</script>
+</body>
+</html>
